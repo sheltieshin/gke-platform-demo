@@ -1,0 +1,54 @@
+# kube-prometheus-stack 的覆寫值（demo 用，偏省資源）
+
+# GKE 控制平面是 Google 代管，抓不到這些元件，關掉避免一堆假告警
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    retention: 3d
+    # 讓 Prometheus 撿起所有 namespace 的 ServiceMonitor / PrometheusRule，不限 Helm release label
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        memory: 1Gi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+
+grafana:
+  admin:
+    existingSecret: grafana-admin # 用 Makefile 建，不把密碼寫進 git
+    userKey: admin-user
+    passwordKey: admin-password
+  # Loki 日誌資料來源（先跑 `make logging`；沒裝 Loki 時這個資料來源只是連不上，不影響其他功能）
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      url: http://loki.logging.svc:3100
+      access: proxy
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi

@@ -1,0 +1,34 @@
+# argo-cd Helm chart 覆寫值（demo 用，精簡資源）
+dex:
+  enabled: false # 不接 SSO，用內建 admin
+notifications:
+  enabled: false
+
+configs:
+  params:
+    # 用 port-forward 存取，關掉 server 端 TLS 比較單純；正式環境要走 Ingress + TLS
+    server.insecure: true
+  cm:
+    # 每 60 秒檢查一次 Git（預設 180 秒），demo 時比較快看到效果
+    timeout.reconciliation: 60s
+
+controller:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+repoServer:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+server:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+redis:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi

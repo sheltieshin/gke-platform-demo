@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: carbon-api-config
+data:
+  # 請依經濟部能源署最新公告的電力排碳係數更新
+  EMISSION_FACTOR_KG_PER_KWH: "0.494"
+  EMISSION_FACTOR_YEAR: "2023"
+  ENABLE_CHAOS: "false" # 各 overlay 決定是否開啟

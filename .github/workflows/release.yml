@@ -1,0 +1,66 @@
+# GitOps 流程：CI 只負責 build → 掃描 → push image → 改 Git 裡的 image tag
+# 真正部署到叢集的是 Argo CD（它偵測到 Git 變更後自己同步），CI 完全不碰叢集
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**" # 只看 app；CI 自己改 k8s/overlays 不會再觸發，避免無限迴圈
+  workflow_dispatch:
+
+permissions:
+  contents: write # 要 commit 新的 image tag 回 repo
+  id-token: write # 讓 GitHub 簽發 OIDC token 給 Workload Identity Federation
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: ${{ vars.AR_REPO }}/carbon-api
+  IMAGE: ${{ vars.AR_REPO }}/carbon-api:${{ github.sha }}
+
+jobs:
+  release:
+    if: ${{ vars.AR_REPO }}  # 還沒設定 GKE（路線 B）時跳過
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Auth to GCP (keyless, WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+
+      - name: Build image
+        run: docker build -f app/Dockerfile -t "$IMAGE" .
+
+      - name: Scan image (block on CRITICAL)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Push image
+        run: docker push "$IMAGE"
+
+      - uses: imranismail/setup-kustomize@v2
+
+      - name: Bump image tag in GitOps overlay
+        working-directory: k8s/overlays/gke
+        run: |
+          kustomize edit set image carbon-api="$IMAGE"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kustomization.yaml
+          git commit -m "release: carbon-api ${GITHUB_SHA::7} [skip ci]"
+          git push

@@ -1,0 +1,20 @@
+# GKE 環境：image tag 由 GitHub Actions 自動改寫並 commit，Argo CD 偵測到後同步
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+images:
+  - name: carbon-api
+    newName: carbon-api # CI 會改成 <AR_REPO>/carbon-api
+    newTag: initial # CI 會改成 git SHA
+
+patches:
+  - target:
+      kind: ConfigMap
+      name: carbon-api-config
+    patch: |-
+      - op: replace
+        path: /data/ENABLE_CHAOS
+        value: "true"

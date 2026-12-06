@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: carbon
+  labels:
+    # Pod Security Admission：強制 restricted 等級
+    pod-security.kubernetes.io/enforce: restricted

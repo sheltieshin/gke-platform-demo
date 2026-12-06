@@ -1,0 +1,30 @@
+# 本機 + Vault 注入。要先跑完 `make vault` 與 `make vault-setup`，
+# 再把 Argo CD Application 的 path 從 k8s/overlays/local 改成這裡
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../local
+
+patches:
+  - target:
+      kind: Deployment
+      name: carbon-api
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: carbon-api
+      spec:
+        template:
+          metadata:
+            annotations:
+              # Vault Agent Injector 看到這些 annotation，會加一個 init container + sidecar
+              vault.hashicorp.com/agent-inject: "true"
+              vault.hashicorp.com/role: "carbon-api"
+              # 機密會寫到 /vault/secrets/config（記憶體檔案系統，不落地、不進 Git、不進 image）
+              vault.hashicorp.com/agent-inject-secret-config: "secret/data/carbon-api/config"
+              vault.hashicorp.com/agent-inject-template-config: |
+                {{- with secret "secret/data/carbon-api/config" -}}
+                API_KEY={{ .Data.data.api_key }}
+                {{- end }}

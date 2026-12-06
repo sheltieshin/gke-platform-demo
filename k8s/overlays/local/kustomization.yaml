@@ -1,0 +1,28 @@
+# 本機 kind 環境：image 用 `kind load` 載入的 carbon-api:local，不需要任何 registry
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+images:
+  - name: carbon-api
+    newName: carbon-api
+    newTag: local
+
+patches:
+  # 本機 image 不存在於任何 registry，不能去拉
+  - target:
+      kind: Deployment
+      name: carbon-api
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent
+  - target:
+      kind: ConfigMap
+      name: carbon-api-config
+    patch: |-
+      - op: replace
+        path: /data/ENABLE_CHAOS
+        value: "true"

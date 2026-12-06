@@ -1,0 +1,21 @@
+# hashicorp/vault Helm chart：dev 模式（資料在記憶體、自動 unseal、root token = root）
+# 只適合學習。正式環境要用 HA + 持久化儲存 + auto-unseal（例如 GCP KMS），且絕不能用 root token。
+server:
+  dev:
+    enabled: true
+    devRootToken: root
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+
+# Vault Agent Injector：在 Pod 加上 annotation，就會自動注入 sidecar 把機密寫成檔案
+injector:
+  enabled: true
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+
+ui:
+  enabled: true

@@ -1,0 +1,42 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: carbon-api-alerts
+  namespace: carbon
+spec:
+  groups:
+    - name: carbon-api.slo
+      rules:
+        # 5 分鐘內 5xx 比例 > 5%
+        - alert: CarbonApiHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{job="carbon-api", status=~"5.."}[5m]))
+              /
+            sum(rate(http_requests_total{job="carbon-api"}[5m])) > 0.05
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "carbon-api 5xx 比例超過 5%"
+            description: "目前錯誤率 {{ $value | humanizePercentage }}"
+
+        # P95 延遲 > 500ms
+        - alert: CarbonApiHighLatencyP95
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{job="carbon-api"}[5m]))
+            ) > 0.5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "carbon-api P95 延遲超過 500ms"
+
+        # 可用 Pod 少於 1
+        - alert: CarbonApiNoReadyPods
+          expr: kube_deployment_status_replicas_available{namespace="carbon", deployment="carbon-api"} < 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "carbon-api 沒有可用的 Pod"

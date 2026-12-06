@@ -1,0 +1,52 @@
+# grafana/alloy Helm chart：收集所有 Pod 的 stdout/stderr 日誌，送到 Loki
+# （Promtail 已停止維護，Grafana 官方建議改用 Alloy）
+controller:
+  type: deployment # 透過 Kubernetes API 讀日誌，一個副本就夠
+  replicas: 1
+
+alloy:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+  configMap:
+    content: |
+      // 1. 找出叢集裡所有 Pod
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      // 2. 把 K8s metadata 轉成 Loki 標籤，查詢時可以用 {namespace="carbon", app="carbon-api"}
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          target_label  = "app"
+        }
+      }
+
+      // 3. 讀取這些 Pod 的日誌
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.default.receiver]
+      }
+
+      // 4. 送到 Loki
+      loki.write "default" {
+        endpoint {
+          url = "http://loki.logging.svc:3100/loki/api/v1/push"
+        }
+      }
