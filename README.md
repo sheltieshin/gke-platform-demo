@@ -103,6 +103,41 @@ make argocd-apps ENV=gke REPO=https://github.com/sheltieshin/gke-platform-demo.g
 
 GKE 的節點、NAT 與磁碟會計費，不使用時執行 `make destroy`。
 
+## 執行畫面
+
+> 以下畫面來自本機 kind 叢集，尚未部署至 GKE。
+
+### Argo CD：GitOps 部署
+
+![Argo CD 兩個應用程式皆為 Healthy 與 Synced](docs/images/01-argocd-apps-synced.png)
+
+應用程式（`carbon-api`）與監控設定（`carbon-monitoring`）由 Argo CD 從 Git 儲存庫同步到叢集。
+
+![Argo CD 自動同步紀錄](docs/images/02-argocd-auto-sync-history.png)
+
+Prune 測試：在 Git 移除 PodDisruptionBudget（PDB）後再還原，兩次變更都由 Argo CD 自動同步。
+
+### HPA：自動擴展
+
+![HPA 將 Pod 從 3 個擴展到 6 個](docs/images/03-hpa-scale-out-cli.png)
+
+壓力測試時 CPU 使用率超過 60% 目標值，HPA 將 Pod 從 3 個增加到上限 6 個。
+
+![Grafana 顯示壓力測試期間的流量、延遲與 Pod 數量](docs/images/04-grafana-load-test-scale-out.png)
+
+壓力測試期間，Grafana 上的流量、P50／P95 延遲與 Pod 數量變化。
+
+### 監控與告警
+
+![Grafana 顯示 5xx 錯誤率上升後恢復](docs/images/05-grafana-error-injection.png)
+
+透過 `/api/v1/chaos` 端點模擬錯誤，5xx 錯誤率上升到約 70%，停止後恢復為 0%；下方可對照 Loki 日誌。
+
+![Prometheus 告警 CarbonApiHighErrorRate 為 Firing](docs/images/06-prometheus-alert-firing.png)
+
+錯誤率過高時觸發 `CarbonApiHighErrorRate` 告警。
+
+
 ## 後續規劃
 
 - 修正 Trivy config scan 的 HIGH 項目後，將 CI 改為發現 HIGH 即中止
@@ -112,3 +147,4 @@ GKE 的節點、NAT 與磁碟會計費，不使用時執行 `make destroy`。
 - Alertmanager 通知接到 Slack 或 Email
 - Vault 動態資料庫帳號，或改用 External Secrets Operator
 - 在 PR 顯示 Terraform 成本變化（infracost）
+
