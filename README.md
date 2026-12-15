@@ -1,8 +1,28 @@
 # GKE Platform Demo — Carbon API
+![CI](https://github.com/sheltieshin/gke-platform-demo/actions/workflows/ci.yml/badge.svg)
 
 一個雲原生平台的實作範例：用 Terraform 定義 GKE 基礎設施，GitHub Actions 做 CI，Argo CD 以 GitOps 方式部署，再加上 Prometheus + Grafana 監控與告警。
 
 部署的應用是一個小型 API，把用電量（kWh）換算成碳排放量（kgCO2e）。應用本身刻意保持簡單，重點放在平台這一層：怎麼部署、怎麼觀測、怎麼擴展。
+
+## 架構（本機 kind 環境）
+
+```mermaid
+flowchart LR
+    Dev["開發者"] -->|git push| Git["GitHub"]
+    Git --> CI["GitHub Actions<br/>測試與掃描"]
+    Argo["Argo CD"] -->|監看| Git
+    subgraph K["kind 叢集"]
+        Argo -->|同步| API["carbon-api Pods"]
+        HPA["HPA 3 到 6"] -->|調整數量| API
+        Prom["Prometheus"] -->|抓指標| API
+        Prom --> AM["Alertmanager"]
+        Alloy["Alloy"] -->|收集日誌| API
+        Alloy --> Loki["Loki"]
+        Graf["Grafana"] -->|查詢| Prom
+        Graf -->|查詢| Loki
+    end
+```
 
 ## 技術組成
 
@@ -14,7 +34,7 @@
 | CD（GitOps） | Argo CD（automated sync、selfHeal、prune）；Kustomize base + overlays（local / gke） |
 | 機密管理 | CI 透過 Workload Identity Federation 存取 GCP，不使用服務帳戶金鑰；本機以 Vault + Kubernetes 驗證 + Agent Injector 注入機密 |
 | 可觀測性 | kube-prometheus-stack、ServiceMonitor、PrometheusRule、Grafana dashboard；Loki + Alloy 收集日誌 |
-| 安全掃描 | Trivy（CI 掃描 image 與 IaC，本機 `make scan`） |
+| 安全掃描 | Trivy：CI 掃描 IaC 與 K8s 設定；image 在本機以 `make scan` 掃描，release workflow 啟用後納入 CI |
 | 設計決策 | [docs/adr](docs/adr) 0001–0004 |
 
 ## 目錄結構
